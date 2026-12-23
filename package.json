@@ -11,11 +11,13 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
+    "@tailwindcss/vite": "^4.3.5",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-body-highlighter": "^2.0.5",
     "react-dom": "^19.3.1",
-    "recharts": "^3.11.3"
+    "recharts": "^3.11.3",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
