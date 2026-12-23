@@ -103,7 +103,7 @@ export function MacroProgressCard({
           </span>
           <div>
             <h2 className="text-sm font-semibold text-slate-100 leading-tight">
-              Makrosi i kalorije
+              Kalorije
             </h2>
             {!expanded ? (
               <p className="text-[11px] text-slate-400 mt-0.5">

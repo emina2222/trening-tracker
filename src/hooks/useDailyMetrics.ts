@@ -45,6 +45,16 @@ export function useDailyMetrics(selectedDate: string) {
     if (params.get('kcal')) setCaloriesIn(params.get('kcal')!);
   }, []);
 
+  // Refresh green dots strictly from food entries with at least one macro > 0
+  const refreshLoggedDates = async () => {
+    const { data: foodDates } = await supabase
+      .from('daily_food_entries')
+      .select('date')
+      .or('protein_g.gt.0,carbs_g.gt.0,fat_g.gt.0');
+
+    setLoggedDates([...new Set((foodDates ?? []).map((d) => d.date))]);
+  };
+
   useEffect(() => {
     const load = async () => {
       const { weekStart, weekEnd } = getWeekBounds(selectedDate);
@@ -52,10 +62,14 @@ export function useDailyMetrics(selectedDate: string) {
       const [
         { data: daily },
         { data: weeklyInWeek },
-        { data: dailyDates },
+        { data: foodDates },
         { data: wDates },
       ] = await Promise.all([
-        supabase.from('daily_metrics').select('*').eq('date', selectedDate).maybeSingle(),
+        supabase
+          .from('daily_metrics')
+          .select('*')
+          .eq('date', selectedDate)
+          .maybeSingle(),
         supabase
           .from('weekly_metrics')
           .select('*')
@@ -64,7 +78,10 @@ export function useDailyMetrics(selectedDate: string) {
           .order('date', { ascending: true })
           .limit(1)
           .maybeSingle(),
-        supabase.from('daily_metrics').select('date'),
+        supabase
+          .from('daily_food_entries')
+          .select('date')
+          .or('protein_g.gt.0,carbs_g.gt.0,fat_g.gt.0'),
         supabase.from('workout_logs').select('date'),
       ]);
 
@@ -89,7 +106,7 @@ export function useDailyMetrics(selectedDate: string) {
         setBodyWeight('');
       }
 
-      setLoggedDates((dailyDates ?? []).map((d) => d.date));
+      setLoggedDates([...new Set((foodDates ?? []).map((d) => d.date))]);
       setWorkoutDates([...new Set((wDates ?? []).map((d) => d.date))]);
       setStatus('');
     };
@@ -129,9 +146,6 @@ export function useDailyMetrics(selectedDate: string) {
         setWeeklyEntryWeight(bodyWeight);
       }
 
-      setLoggedDates((prev) =>
-        prev.includes(selectedDate) ? prev : [...prev, selectedDate]
-      );
       setStatus('Sačuvano.');
     } catch (err) {
       console.error(err);
@@ -144,13 +158,21 @@ export function useDailyMetrics(selectedDate: string) {
   return {
     loggedDates,
     workoutDates,
-    protein, setProtein,
-    fat, setFat,
-    carbs, setCarbs,
-    caloriesIn, setCaloriesIn,
-    steps, setSteps,
-    caloriesBurned, setCaloriesBurned,
-    bodyWeight, setBodyWeight,
+    refreshLoggedDates,
+    protein,
+    setProtein,
+    fat,
+    setFat,
+    carbs,
+    setCarbs,
+    caloriesIn,
+    setCaloriesIn,
+    steps,
+    setSteps,
+    caloriesBurned,
+    setCaloriesBurned,
+    bodyWeight,
+    setBodyWeight,
     isWeightLockedForDay,
     weeklyEntryDate,
     weeklyEntryWeight,

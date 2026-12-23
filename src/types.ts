@@ -20,6 +20,7 @@ export interface TemplateExercise {
 export interface WorkoutTemplate {
   id: string;
   name: string;
+  is_archived?: boolean;
   template_exercises: TemplateExercise[];
 }
 

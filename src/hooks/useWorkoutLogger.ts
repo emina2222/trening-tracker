@@ -30,6 +30,7 @@ export function useWorkoutLogger(selectedDate: string) {
         .select(`
           id,
           name,
+          is_archived,
           template_exercises (
             id,
             target_sets,
@@ -333,8 +334,12 @@ export function useWorkoutLogger(selectedDate: string) {
     }
   };
 
+    const visibleTemplates = templates.filter(
+      (t) => !t.is_archived || t.id === selectedTemplateId
+    );
+
   return {
-    templates,
+    templates: visibleTemplates,
     selectedTemplateId,
     activeTemplate,
     existingLogId,

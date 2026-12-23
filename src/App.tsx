@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Layout, type TabId } from './components/Layout';
 import { CalendarPage } from './pages/CalendarPage';
 import { WorkoutPage } from './pages/WorkoutPage';
+import { ExercisesPage } from './pages/ExercisesPage';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('kalendar');
@@ -20,11 +21,7 @@ export default function App() {
 
       {activeTab === 'trening' && <WorkoutPage selectedDate={selectedDate} />}
 
-      {activeTab === 'vezbe' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-400">
-          Uređivanje vežbi i setova (uskoro)
-        </div>
-      )}
+      {activeTab === 'vezbe' && <ExercisesPage />}
 
       {activeTab === 'analitika' && (
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-400">
