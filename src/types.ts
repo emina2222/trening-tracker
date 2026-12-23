@@ -5,6 +5,7 @@ export interface Exercise {
   primary_muscles: string[];
   secondary_muscles: string[];
   is_cardio: boolean;
+  muscle_groups?: string[];
 }
 
 export interface TemplateExercise {

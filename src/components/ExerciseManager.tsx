@@ -15,6 +15,27 @@ import {
 import { supabase } from '../lib/supabase';
 import type { Exercise, WorkoutTemplate } from '../types';
 
+const MUSCLE_OPTIONS: { slug: string; label: string }[] = [
+  { slug: 'chest', label: 'Grudi' },
+  { slug: 'upper-back', label: 'Gornja leđa' },
+  { slug: 'lower-back', label: 'Donja leđa' },
+  { slug: 'trapezius', label: 'Trapez' },
+  { slug: 'front-deltoids', label: 'Prednje rame' },
+  { slug: 'back-deltoids', label: 'Zadnje rame' },
+  { slug: 'biceps', label: 'Biceps' },
+  { slug: 'triceps', label: 'Triceps' },
+  { slug: 'forearm', label: 'Podlaktica' },
+  { slug: 'abs', label: 'Trbušnjaci' },
+  { slug: 'obliques', label: 'Bočni trb.' },
+  { slug: 'quadriceps', label: 'Kvadriceps' },
+  { slug: 'hamstring', label: 'Zadnja loža' },
+  { slug: 'gluteal', label: 'Gluteus' },
+  { slug: 'calves', label: 'Listovi' },
+];
+
+const getMuscleLabel = (slug: string) =>
+  MUSCLE_OPTIONS.find((m) => m.slug === slug)?.label ?? slug;
+
 interface ExerciseManagerProps {
   exercises: Exercise[];
   templates: WorkoutTemplate[];
@@ -37,6 +58,7 @@ export function ExerciseManager({
   const [newName, setNewName] = useState('');
   const [newYoutube, setNewYoutube] = useState('');
   const [newIsCardio, setNewIsCardio] = useState(false);
+  const [newMuscles, setNewMuscles] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
 
   // Inline delete warning (anchored to the specific exercise)
@@ -50,11 +72,11 @@ export function ExerciseManager({
   const [editName, setEditName] = useState('');
   const [editYoutube, setEditYoutube] = useState('');
   const [editIsCardio, setEditIsCardio] = useState(false);
+  const [editMuscles, setEditMuscles] = useState<string[]>([]);
 
-  // Expanded template state
+  // Expanded template state (all collapsed by default)
   const activeTemplates = templates.filter((t) => !t.is_archived);
   const archivedTemplates = templates.filter((t) => t.is_archived);
-
   const [expandedTemplateId, setExpandedTemplateId] = useState<string | null>(null);
 
   // Add exercise to template form state
@@ -64,6 +86,14 @@ export function ExerciseManager({
   const [targetRpe, setTargetRpe] = useState('8');
   const [durationNote, setDurationNote] = useState('');
   const [addingToTpl, setAddingToTpl] = useState(false);
+
+  const toggleMuscle = (
+    slug: string,
+    list: string[],
+    setter: React.Dispatch<React.SetStateAction<string[]>>
+  ) => {
+    setter(list.includes(slug) ? list.filter((m) => m !== slug) : [...list, slug]);
+  };
 
   const handleCreateTemplate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,11 +139,13 @@ export function ExerciseManager({
         name: newName.trim(),
         youtube_url: newYoutube.trim() || null,
         is_cardio: newIsCardio,
+        muscle_groups: newMuscles,
       });
       if (error) throw error;
       setNewName('');
       setNewYoutube('');
       setNewIsCardio(false);
+      setNewMuscles([]);
       await onRefresh();
     } catch (err) {
       console.error(err);
@@ -128,6 +160,7 @@ export function ExerciseManager({
     setEditName(ex.name);
     setEditYoutube(ex.youtube_url ?? '');
     setEditIsCardio(Boolean(ex.is_cardio));
+    setEditMuscles(ex.muscle_groups ?? []);
   };
 
   const handleUpdateExercise = async (id: string) => {
@@ -138,6 +171,7 @@ export function ExerciseManager({
         name: editName.trim(),
         youtube_url: editYoutube.trim() || null,
         is_cardio: editIsCardio,
+        muscle_groups: editMuscles,
       })
       .eq('id', id);
 
@@ -229,6 +263,34 @@ export function ExerciseManager({
       .eq('id', templateExerciseId);
     if (!error) await onRefresh();
   };
+
+  const renderMuscleSelector = (
+    selected: string[],
+    setter: React.Dispatch<React.SetStateAction<string[]>>
+  ) => (
+    <div className="space-y-1.5 pt-1">
+      <p className="text-[11px] text-slate-400">Mišićne grupe (za analitiku):</p>
+      <div className="flex flex-wrap gap-1.5">
+        {MUSCLE_OPTIONS.map((m) => {
+          const active = selected.includes(m.slug);
+          return (
+            <button
+              key={m.slug}
+              type="button"
+              onClick={() => toggleMuscle(m.slug, selected, setter)}
+              className={`px-2 py-1 rounded-lg text-[11px] border transition ${
+                active
+                  ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300 font-semibold'
+                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-600'
+              }`}
+            >
+              {m.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   const renderTemplateCard = (tpl: WorkoutTemplate) => {
     const isOpen = expandedTemplateId === tpl.id;
@@ -506,7 +568,10 @@ export function ExerciseManager({
               onChange={(e) => setNewYoutube(e.target.value)}
               className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"
             />
-            <div className="flex items-center justify-between pt-1">
+
+            {renderMuscleSelector(newMuscles, setNewMuscles)}
+
+            <div className="flex items-center justify-between pt-2">
               <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
                 <input
                   type="checkbox"
@@ -535,7 +600,7 @@ export function ExerciseManager({
                 return (
                   <div
                     key={ex.id}
-                    className="bg-slate-900 border border-emerald-500/40 rounded-2xl p-3 space-y-2 text-xs"
+                    className="bg-slate-900 border border-emerald-500/40 rounded-2xl p-3 space-y-2.5 text-xs"
                   >
                     <input
                       type="text"
@@ -550,7 +615,10 @@ export function ExerciseManager({
                       onChange={(e) => setEditYoutube(e.target.value)}
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-slate-100"
                     />
-                    <div className="flex items-center justify-between">
+
+                    {renderMuscleSelector(editMuscles, setEditMuscles)}
+
+                    <div className="flex items-center justify-between pt-1">
                       <label className="flex items-center gap-2 text-slate-300">
                         <input
                           type="checkbox"
@@ -597,7 +665,7 @@ export function ExerciseManager({
                   )}
 
                   <div className="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-2xl px-4 py-3 text-xs">
-                    <div className="min-w-0 pr-2">
+                    <div className="min-w-0 pr-2 space-y-1">
                       <p className="font-semibold text-slate-100 truncate">
                         {ex.name}{' '}
                         {ex.is_cardio && (
@@ -606,12 +674,26 @@ export function ExerciseManager({
                           </span>
                         )}
                       </p>
+
+                      {ex.muscle_groups && ex.muscle_groups.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {ex.muscle_groups.map((slug) => (
+                            <span
+                              key={slug}
+                              className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-md"
+                            >
+                              {getMuscleLabel(slug)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
                       {ex.youtube_url && (
                         <a
                           href={ex.youtube_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[11px] text-emerald-400 hover:underline inline-flex items-center gap-1 mt-0.5"
+                          className="text-[11px] text-emerald-400 hover:underline inline-flex items-center gap-1"
                         >
                           YouTube video <ExternalLink size={11} />
                         </a>

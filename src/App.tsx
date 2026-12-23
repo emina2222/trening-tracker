@@ -3,6 +3,7 @@ import { Layout, type TabId } from './components/Layout';
 import { CalendarPage } from './pages/CalendarPage';
 import { WorkoutPage } from './pages/WorkoutPage';
 import { ExercisesPage } from './pages/ExercisesPage';
+import { AnalyticsPage } from './pages/AnalyticsPage';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('kalendar');
@@ -23,11 +24,8 @@ export default function App() {
 
       {activeTab === 'vezbe' && <ExercisesPage />}
 
-      {activeTab === 'analitika' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-400">
-          Anatomija mišića i napredak (uskoro)
-        </div>
-      )}
+      {activeTab === 'analitika' && <AnalyticsPage />}
+
     </Layout>
   );
 }
