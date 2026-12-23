@@ -1,6 +1,23 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
+function getWeekBounds(isoDate: string) {
+  const d = new Date(isoDate + 'T12:00:00');
+  const day = d.getDay(); // 0 = Sun
+  const mondayOffset = day === 0 ? -6 : 1 - day;
+
+  const monday = new Date(d);
+  monday.setDate(d.getDate() + mondayOffset);
+
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+
+  return {
+    weekStart: monday.toISOString().split('T')[0],
+    weekEnd: sunday.toISOString().split('T')[0],
+  };
+}
+
 export function useDailyMetrics(selectedDate: string) {
   const [loggedDates, setLoggedDates] = useState<string[]>([]);
   const [workoutDates, setWorkoutDates] = useState<string[]>([]);
@@ -11,6 +28,11 @@ export function useDailyMetrics(selectedDate: string) {
   const [steps, setSteps] = useState('');
   const [caloriesBurned, setCaloriesBurned] = useState('');
   const [bodyWeight, setBodyWeight] = useState('');
+
+  // Tracks if a body weight entry already exists in the selected date's week
+  const [weeklyEntryDate, setWeeklyEntryDate] = useState<string | null>(null);
+  const [weeklyEntryWeight, setWeeklyEntryWeight] = useState<string | null>(null);
+
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
 
@@ -25,14 +47,23 @@ export function useDailyMetrics(selectedDate: string) {
 
   useEffect(() => {
     const load = async () => {
+      const { weekStart, weekEnd } = getWeekBounds(selectedDate);
+
       const [
         { data: daily },
-        { data: weekly },
+        { data: weeklyInWeek },
         { data: dailyDates },
         { data: wDates },
       ] = await Promise.all([
         supabase.from('daily_metrics').select('*').eq('date', selectedDate).maybeSingle(),
-        supabase.from('weekly_metrics').select('*').eq('date', selectedDate).maybeSingle(),
+        supabase
+          .from('weekly_metrics')
+          .select('*')
+          .gte('date', weekStart)
+          .lte('date', weekEnd)
+          .order('date', { ascending: true })
+          .limit(1)
+          .maybeSingle(),
         supabase.from('daily_metrics').select('date'),
         supabase.from('workout_logs').select('date'),
       ]);
@@ -43,7 +74,21 @@ export function useDailyMetrics(selectedDate: string) {
       setCaloriesIn(daily?.calories_in?.toString() ?? '');
       setSteps(daily?.steps?.toString() ?? '');
       setCaloriesBurned(daily?.calories_burned?.toString() ?? '');
-      setBodyWeight(weekly?.body_weight_kg?.toString() ?? '');
+
+      if (weeklyInWeek) {
+        setWeeklyEntryDate(weeklyInWeek.date);
+        setWeeklyEntryWeight(weeklyInWeek.body_weight_kg?.toString() ?? null);
+        setBodyWeight(
+          weeklyInWeek.date === selectedDate
+            ? weeklyInWeek.body_weight_kg?.toString() ?? ''
+            : ''
+        );
+      } else {
+        setWeeklyEntryDate(null);
+        setWeeklyEntryWeight(null);
+        setBodyWeight('');
+      }
+
       setLoggedDates((dailyDates ?? []).map((d) => d.date));
       setWorkoutDates([...new Set((wDates ?? []).map((d) => d.date))]);
       setStatus('');
@@ -51,6 +96,9 @@ export function useDailyMetrics(selectedDate: string) {
 
     load();
   }, [selectedDate]);
+
+  const isWeightLockedForDay =
+    Boolean(weeklyEntryDate) && weeklyEntryDate !== selectedDate;
 
   const save = async () => {
     setSaving(true);
@@ -67,7 +115,8 @@ export function useDailyMetrics(selectedDate: string) {
       });
       if (dailyErr) throw dailyErr;
 
-      if (bodyWeight) {
+      // Only allow saving body weight if none exists this week or we're editing that same day
+      if (bodyWeight && !isWeightLockedForDay) {
         const { error: weeklyErr } = await supabase
           .from('weekly_metrics')
           .upsert(
@@ -75,6 +124,9 @@ export function useDailyMetrics(selectedDate: string) {
             { onConflict: 'date' }
           );
         if (weeklyErr) throw weeklyErr;
+
+        setWeeklyEntryDate(selectedDate);
+        setWeeklyEntryWeight(bodyWeight);
       }
 
       setLoggedDates((prev) =>
@@ -99,6 +151,9 @@ export function useDailyMetrics(selectedDate: string) {
     steps, setSteps,
     caloriesBurned, setCaloriesBurned,
     bodyWeight, setBodyWeight,
+    isWeightLockedForDay,
+    weeklyEntryDate,
+    weeklyEntryWeight,
     saving,
     status,
     save,

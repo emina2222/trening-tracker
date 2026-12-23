@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import { Save } from 'lucide-react';
 import { MonthlyCalendar } from '../components/MonthlyCalendar';
-import { useDailyMetrics } from '../hooks/useDailyMetrics';
 import { DailyMetricsCard } from '../components/DailyMetricsCard';
-
+import { MacroProgressCard } from '../components/MacroProgressCard';
+import { MacroGoalsModal } from '../components/MacroGoalsModal';
+import { useDailyMetrics } from '../hooks/useDailyMetrics';
+import { useMacroGoals } from '../hooks/useMacroGoals';
+import { useDailyFoodEntries } from '../hooks/useDailyFoodEntries';
 
 interface CalendarPageProps {
   selectedDate: string;
@@ -11,6 +15,9 @@ interface CalendarPageProps {
 
 export function CalendarPage({ selectedDate, onSelectDate }: CalendarPageProps) {
   const m = useDailyMetrics(selectedDate);
+  const g = useMacroGoals(selectedDate);
+  const f = useDailyFoodEntries(selectedDate);
+  const [goalsOpen, setGoalsOpen] = useState(false);
 
   return (
     <div className="space-y-5">
@@ -21,22 +28,27 @@ export function CalendarPage({ selectedDate, onSelectDate }: CalendarPageProps) 
         workoutDates={m.workoutDates}
       />
 
+      <MacroProgressCard
+        activeGoal={g.activeGoalForDate}
+        entries={f.entries}
+        totals={f.totals}
+        onAddEntry={f.addEntry}
+        onDeleteEntry={f.deleteEntry}
+        onOpenGoals={() => setGoalsOpen(true)}
+        onUpdateEntry={f.updateEntry}
+      />
+
       <DailyMetricsCard
         selectedDate={selectedDate}
-        protein={m.protein}
-        setProtein={m.setProtein}
-        fat={m.fat}
-        setFat={m.setFat}
-        carbs={m.carbs}
-        setCarbs={m.setCarbs}
-        caloriesIn={m.caloriesIn}
-        setCaloriesIn={m.setCaloriesIn}
         steps={m.steps}
         setSteps={m.setSteps}
         caloriesBurned={m.caloriesBurned}
         setCaloriesBurned={m.setCaloriesBurned}
         bodyWeight={m.bodyWeight}
         setBodyWeight={m.setBodyWeight}
+        isWeightLockedForDay={m.isWeightLockedForDay}
+        weeklyEntryDate={m.weeklyEntryDate}
+        weeklyEntryWeight={m.weeklyEntryWeight}
       />
 
       <button
@@ -51,6 +63,15 @@ export function CalendarPage({ selectedDate, onSelectDate }: CalendarPageProps) 
 
       {m.status && (
         <p className="text-center text-xs font-medium text-emerald-400">{m.status}</p>
+      )}
+
+      {goalsOpen && (
+        <MacroGoalsModal
+          goals={g.goals}
+          saving={g.saving}
+          onActivate={g.activateNewGoal}
+          onClose={() => setGoalsOpen(false)}
+        />
       )}
     </div>
   );
