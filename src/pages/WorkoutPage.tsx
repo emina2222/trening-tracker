@@ -3,12 +3,13 @@ import {
   AlertTriangle,
   CalendarDays,
   Clock,
-  ExternalLink,
+  Play,
   Plus,
   Save,
   Trash2,
 } from 'lucide-react';
 import { useWorkoutLogger } from '../hooks/useWorkoutLogger';
+import { YouTubeModal } from '../components/YoutubeModal';
 
 const SR_DAYS_FULL = [
   'Nedelja',
@@ -50,6 +51,10 @@ interface WorkoutPageProps {
 
 export function WorkoutPage({ selectedDate }: WorkoutPageProps) {
   const w = useWorkoutLogger(selectedDate);
+  const [videoPreview, setVideoPreview] = useState<{
+    title: string;
+    url: string;
+  } | null>(null);
 
   return (
     <div className="space-y-5">
@@ -139,8 +144,8 @@ export function WorkoutPage({ selectedDate }: WorkoutPageProps) {
                     className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-bold text-slate-100 truncate">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-100">
                           {ex.name}
                         </h3>
                         <p className="text-[11px] text-slate-400 mt-0.5">
@@ -153,16 +158,19 @@ export function WorkoutPage({ selectedDate }: WorkoutPageProps) {
                       </div>
 
                       {ex.youtube_url && (
-                        <a
-                          href={ex.youtube_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 hover:bg-rose-500/25 text-xs font-semibold shrink-0 transition"
-                          aria-label={`Otvori video za ${ex.name} na YouTube-u`}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setVideoPreview({
+                              title: ex.name,
+                              url: ex.youtube_url!,
+                            })
+                          }
+                          className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 transition"
+                          aria-label={`Video za ${ex.name}`}
                         >
-                          <ExternalLink size={13} />
-                          Video
-                        </a>
+                          <Play size={15} />
+                        </button>
                       )}
                     </div>
 
@@ -323,6 +331,14 @@ export function WorkoutPage({ selectedDate }: WorkoutPageProps) {
             </div>
           )}
         </>
+      )}
+
+      {videoPreview && (
+        <YouTubeModal
+          title={videoPreview.title}
+          url={videoPreview.url}
+          onClose={() => setVideoPreview(null)}
+        />
       )}
     </div>
   );
