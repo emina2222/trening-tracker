@@ -11,7 +11,14 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Activity, Footprints, Scale } from 'lucide-react';
+import {
+  Activity,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Footprints,
+  Scale,
+} from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 interface WeightRow {
@@ -31,41 +38,75 @@ interface LogExerciseRow {
   } | null;
 }
 
+const getTodayIso = () => new Date().toISOString().split('T')[0];
+
+const formatDisplayDate = (iso: string) => {
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+};
+
+const shiftIsoDate = (iso: string, days: number) => {
+  const d = new Date(iso + 'T12:00:00');
+  d.setDate(d.getDate() + days);
+  return d.toISOString().split('T')[0];
+};
+
 export function AnalyticsPage() {
-  const [loading, setLoading] = useState(true);
+  const [selectedDate, setSelectedDate] = useState(getTodayIso());
+  const [loadingCharts, setLoadingCharts] = useState(true);
+  const [loadingMuscles, setLoadingMuscles] = useState(true);
   const [weights, setWeights] = useState<WeightRow[]>([]);
   const [stepsData, setStepsData] = useState<StepsRow[]>([]);
   const [muscleData, setMuscleData] = useState<IExerciseData[]>([]);
 
+  // Load weight & steps charts once
   useEffect(() => {
-    const load = async () => {
-      setLoading(true);
+    const loadCharts = async () => {
+      setLoadingCharts(true);
       const since = new Date();
       since.setDate(since.getDate() - 30);
       const sinceIso = since.toISOString().split('T')[0];
 
-      const [{ data: wRows }, { data: sRows }, { data: logRows }] =
-        await Promise.all([
-          supabase
-            .from('weekly_metrics')
-            .select('date, body_weight_kg')
-            .order('date', { ascending: true }),
-          supabase
-            .from('daily_metrics')
-            .select('date, steps')
-            .gte('date', sinceIso)
-            .gt('steps', 0)
-            .order('date', { ascending: true }),
+      const [{ data: wRows }, { data: sRows }] = await Promise.all([
         supabase
-            .from('exercise_logs')
-            .select('exercise:exercises(name, muscle_groups), workout_log:workout_logs!inner(date)')
-            .gte('workout_log.date', sinceIso),
-        ]);
+          .from('weekly_metrics')
+          .select('date, body_weight_kg')
+          .order('date', { ascending: true }),
+        supabase
+          .from('daily_metrics')
+          .select('date, steps')
+          .gte('date', sinceIso)
+          .gt('steps', 0)
+          .order('date', { ascending: true }),
+      ]);
 
       setWeights((wRows ?? []) as WeightRow[]);
       setStepsData((sRows ?? []) as StepsRow[]);
+      setLoadingCharts(false);
+    };
 
-      // Aggregate frequency per exercise for react-body-highlighter
+    loadCharts();
+  }, []);
+
+  // Load muscle activation strictly for selectedDate
+  useEffect(() => {
+    const loadMusclesForDate = async () => {
+      setLoadingMuscles(true);
+
+      const { data: logRows, error } = await supabase
+        .from('exercise_logs')
+        .select(
+          'exercise:exercises(name, muscle_groups), workout_log:workout_logs!inner(date)'
+        )
+        .eq('workout_log.date', selectedDate);
+
+      if (error) {
+        console.error('Error loading muscle data:', error);
+        setMuscleData([]);
+        setLoadingMuscles(false);
+        return;
+      }
+
       const freqMap = new Map<string, { muscles: Muscle[]; count: number }>();
       for (const row of (logRows ?? []) as unknown as LogExerciseRow[]) {
         const ex = row.exercise;
@@ -88,12 +129,11 @@ export function AnalyticsPage() {
           frequency: val.count,
         }))
       );
-
-      setLoading(false);
+      setLoadingMuscles(false);
     };
 
-    load();
-  }, []);
+    loadMusclesForDate();
+  }, [selectedDate]);
 
   const shortWeights = useMemo(
     () => weights.map((w) => ({ ...w, label: w.date.slice(5) })),
@@ -105,29 +145,58 @@ export function AnalyticsPage() {
     [stepsData]
   );
 
-  if (loading) {
-    return (
-      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-400">
-        Učitavam analitiku...
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
-      {/* Muscle Anatomy Card */}
+      {/* Daily Muscle Anatomy Card */}
       <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-3">
-        <div className="flex items-center gap-2">
-          <span className="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-400">
-            <Activity size={16} />
-          </span>
-          <div>
-            <h2 className="text-sm font-semibold text-slate-100 leading-tight">
-              Aktivacija mišića (poslednjih 30 dana)
-            </h2>
-            <p className="text-[11px] text-slate-400">
-              Intenzitet boje prati broj odrađenih serija
-            </p>
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 shrink-0">
+              <Activity size={16} />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold text-slate-100 leading-tight">
+                Aktivacija mišića
+              </h2>
+              <p className="text-[11px] text-slate-400">Izabrani datum</p>
+            </div>
+          </div>
+
+          {/* Full-width, easy-to-tap dd/MM/yyyy date control */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedDate((prev) => shiftIsoDate(prev, -1))}
+              className="p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-slate-300 hover:border-emerald-500 hover:text-emerald-400 transition shrink-0"
+              aria-label="Prethodni dan"
+            >
+              <ChevronLeft size={18} />
+            </button>
+
+            <div className="relative flex-1">
+              <div className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-100 flex items-center justify-center gap-2 pointer-events-none">
+                <Calendar size={16} className="text-emerald-400" />
+                <span>{formatDisplayDate(selectedDate)}</span>
+              </div>
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => {
+                  if (e.target.value) setSelectedDate(e.target.value);
+                }}
+                aria-label="Izaberi datum"
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSelectedDate((prev) => shiftIsoDate(prev, 1))}
+              className="p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-slate-300 hover:border-emerald-500 hover:text-emerald-400 transition shrink-0"
+              aria-label="Sledeći dan"
+            >
+              <ChevronRight size={18} />
+            </button>
           </div>
         </div>
 
@@ -146,10 +215,25 @@ export function AnalyticsPage() {
           />
         </div>
 
-        {muscleData.length === 0 && (
+        {loadingMuscles ? (
           <p className="text-[11px] text-slate-400 text-center">
-            Nema zabeleženih treninga sa označenim mišićnim grupama.
+            Učitavam trening za izabrani datum...
           </p>
+        ) : muscleData.length === 0 ? (
+          <p className="text-[11px] text-slate-400 text-center">
+            Nema zabeleženih mišićnih grupa za {formatDisplayDate(selectedDate)}.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5 justify-center pt-1">
+            {muscleData.map((ex) => (
+              <span
+                key={ex.name}
+                className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full"
+              >
+                {ex.name} ({ex.frequency})
+              </span>
+            ))}
+          </div>
         )}
       </div>
 
@@ -162,7 +246,9 @@ export function AnalyticsPage() {
           <h2 className="text-sm font-semibold text-slate-100">Telesna kilaža (kg)</h2>
         </div>
 
-        {shortWeights.length === 0 ? (
+        {loadingCharts ? (
+          <p className="text-xs text-slate-400 text-center py-6">Učitavam...</p>
+        ) : shortWeights.length === 0 ? (
           <p className="text-xs text-slate-500 text-center py-6">
             Još nema unetih merenja kilaže.
           </p>
@@ -204,7 +290,9 @@ export function AnalyticsPage() {
           <h2 className="text-sm font-semibold text-slate-100">Dnevni koraci</h2>
         </div>
 
-        {shortSteps.length === 0 ? (
+        {loadingCharts ? (
+          <p className="text-xs text-slate-400 text-center py-6">Učitavam...</p>
+        ) : shortSteps.length === 0 ? (
           <p className="text-xs text-slate-500 text-center py-6">
             Još nema unetih koraka.
           </p>

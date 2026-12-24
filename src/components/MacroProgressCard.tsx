@@ -152,31 +152,37 @@ export function MacroProgressCard({
 
           {/* Progress Bars vs Active Goal */}
           {activeGoal ? (
-            <div className="grid grid-cols-2 gap-3">
-              <ProgressBar
-                label="Protein"
-                current={totals.protein_g}
-                target={activeGoal.protein_g}
-                unit="g"
-              />
+            <div className="space-y-3">
+              {/* Full-width Calories Bar */}
               <ProgressBar
                 label="Kalorije"
                 current={totals.calories}
                 target={activeGoal.calories}
                 unit="kcal"
+                large
               />
-              <ProgressBar
-                label="Masti"
-                current={totals.fat_g}
-                target={activeGoal.fat_g}
-                unit="g"
-              />
-              <ProgressBar
-                label="UH"
-                current={totals.carbs_g}
-                target={activeGoal.carbs_g}
-                unit="g"
-              />
+
+              {/* Macros Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <ProgressBar
+                  label="Protein"
+                  current={totals.protein_g}
+                  target={activeGoal.protein_g}
+                  unit="g"
+                />
+                <ProgressBar
+                  label="Masti"
+                  current={totals.fat_g}
+                  target={activeGoal.fat_g}
+                  unit="g"
+                />
+                <ProgressBar
+                  label="UH"
+                  current={totals.carbs_g}
+                  target={activeGoal.carbs_g}
+                  unit="g"
+                />
+              </div>
             </div>
           ) : (
             <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl p-2.5">
@@ -203,28 +209,28 @@ export function MacroProgressCard({
                 placeholder="P (g)"
                 value={p}
                 onChange={(e) => setP(e.target.value)}
-                className="bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-slate-100"
+                className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-slate-100"
               />
               <input
                 type="number"
                 placeholder="M (g)"
                 value={f}
                 onChange={(e) => setF(e.target.value)}
-                className="bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-slate-100"
+                className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-slate-100"
               />
               <input
                 type="number"
                 placeholder="UH (g)"
                 value={c}
                 onChange={(e) => setC(e.target.value)}
-                className="bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-slate-100"
+                className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-slate-100"
               />
               <input
                 type="number"
                 placeholder="kcal"
                 value={kcal}
                 onChange={(e) => setKcal(e.target.value)}
-                className="bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-slate-100"
+                className="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-slate-100"
               />
               <button
                 type="submit"
@@ -351,29 +357,43 @@ function ProgressBar({
   current,
   target,
   unit,
+  large = false,
 }: {
   label: string;
   current: number;
   target: number;
   unit: string;
+  large?: boolean;
 }) {
   const pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
   const isOver = current > target;
   const diff = Math.round(target - current);
 
   return (
-    <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-2.5 space-y-1.5">
-      <div className="flex items-baseline justify-between text-xs">
-        <span className="font-semibold text-slate-300">{label}</span>
+    <div
+      className={`bg-slate-950/70 border border-slate-800/80 rounded-xl ${
+        large ? 'p-3.5 space-y-2' : 'p-2.5 space-y-1.5'
+      }`}
+    >
+      <div
+        className={`flex items-baseline justify-between gap-2 ${
+          large ? 'text-sm' : 'text-xs'
+        }`}
+      >
+        <span className="font-semibold text-slate-200">{label}</span>
         <span
-          className={
+          className={`tabular-nums ${
             isOver ? 'text-rose-400 font-bold' : 'text-emerald-400 font-semibold'
-          }
+          }`}
         >
           {Math.round(current)} / {target} {unit}
         </span>
       </div>
-      <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+      <div
+        className={`${
+          large ? 'h-2.5 sm:h-3' : 'h-1.5'
+        } bg-slate-800 rounded-full overflow-hidden`}
+      >
         <div
           className={`h-full rounded-full transition-all ${
             isOver ? 'bg-rose-500' : 'bg-emerald-500'
@@ -381,7 +401,7 @@ function ProgressBar({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="text-[10px] text-slate-400">
+      <p className={large ? 'text-[11px] text-slate-400' : 'text-[10px] text-slate-400'}>
         {isOver
           ? `Prekoračeno za ${Math.abs(diff)} ${unit}`
           : `Preostalo: ${diff} ${unit}`}

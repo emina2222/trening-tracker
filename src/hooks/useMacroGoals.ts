@@ -58,25 +58,51 @@ export function useMacroGoals(selectedDate: string) {
   }) => {
     setSaving(true);
     try {
-      // Close the currently active goal (end_date = day before new start_date)
-      const prevEndDate = getPreviousDay(payload.start_date);
-      await supabase
-        .from('macro_goals')
-        .update({ end_date: prevEndDate })
-        .is('end_date', null);
+      const currentActive = goals.find((g) => !g.end_date) ?? null;
 
-      // Insert the new active goal
-      const { error } = await supabase.from('macro_goals').insert({
-        label: payload.label || 'Novi cilj',
-        protein_g: payload.protein_g,
-        fat_g: payload.fat_g,
-        carbs_g: payload.carbs_g,
-        calories: payload.calories,
-        start_date: payload.start_date,
-        end_date: null,
-      });
+      if (currentActive && payload.start_date <= currentActive.start_date) {
+        // Same-day (or earlier) replacement: update the active goal in place
+        // instead of creating an inverted date range
+        const { error } = await supabase
+          .from('macro_goals')
+          .update({
+            label: payload.label || 'Novi cilj',
+            protein_g: payload.protein_g,
+            fat_g: payload.fat_g,
+            carbs_g: payload.carbs_g,
+            calories: payload.calories,
+            start_date: payload.start_date,
+            end_date: null,
+          })
+          .eq('id', currentActive.id);
 
-      if (error) throw error;
+        if (error) throw error;
+      } else {
+        // New goal starts on a later date: close the previous active goal
+        if (currentActive) {
+          const prevEndDate = getPreviousDay(payload.start_date);
+          const { error: closeErr } = await supabase
+            .from('macro_goals')
+            .update({ end_date: prevEndDate })
+            .eq('id', currentActive.id);
+
+          if (closeErr) throw closeErr;
+        }
+
+        // Insert the new active goal
+        const { error } = await supabase.from('macro_goals').insert({
+          label: payload.label || 'Novi cilj',
+          protein_g: payload.protein_g,
+          fat_g: payload.fat_g,
+          carbs_g: payload.carbs_g,
+          calories: payload.calories,
+          start_date: payload.start_date,
+          end_date: null,
+        });
+
+        if (error) throw error;
+      }
+
       await loadGoals();
     } finally {
       setSaving(false);
